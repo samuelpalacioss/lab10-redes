@@ -45,6 +45,7 @@ void mostrar_menu() {
     printf("2. Escanear carpeta\n");
     printf("3. Desconectar del servidor\n");
     printf("Seleccione una opcion: ");
+    fflush(stdout);  // Asegurar que el menú se muestre inmediatamente
 }
 
 /**
@@ -236,15 +237,20 @@ int main(int argc, char *argv[]) {
     serv_addr.sin_port = htons(PORT);            // Puerto en formato network byte order
 
     printf("[3] Direccion del servidor configurada (Puerto: %d)\n", PORT);
+    fflush(stdout);  // Asegurar que el mensaje se muestre inmediatamente
 
     // --- Conectar al servidor ---
 
     // connect() establece la conexion con el servidor
     // Se bloquea hasta que la conexion se establezca o falle
+    printf("Intentando conectar al servidor...\n");
+    fflush(stdout);  // Asegurar que el mensaje se muestre inmediatamente
+    
     if (connect(sockfd, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) < 0) {
         error("ERROR al conectar");
     }
     printf("[4] Conectado al servidor exitosamente!\n\n");
+    fflush(stdout);  // Asegurar que el mensaje se muestre inmediatamente
 
     // --- Bucle principal del menu ---
 

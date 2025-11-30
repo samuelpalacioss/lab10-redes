@@ -291,6 +291,16 @@ O más simple:
 hostname -I
 ```
 
+**⚠️ IMPORTANTE para WSL2:**
+Si estás usando WSL2, la IP que muestre WSL **NO** es accesible desde otras computadoras. 
+Necesitas usar la IP de **Windows**, no la de WSL. Para obtenerla:
+
+**En Windows (PowerShell):**
+```powershell
+ipconfig | findstr IPv4
+```
+Busca la IP que comience con `192.168.x.x` o `10.x.x.x` (NO uses `172.x.x.x` que es de WSL).
+
 **En Windows (PowerShell):**
 ```powershell
 ipconfig | findstr IPv4
@@ -449,6 +459,122 @@ Cliente 1 - Mensaje: Hola desde otra computadora!
 **Soluciones:**
 1. Verifica que el firewall en ambas computadoras permita tráfico en el puerto 8080
 2. Intenta desactivar temporalmente el firewall para probar (solo en red confiable)
+
+#### Problemas específicos con WSL2
+**Causa:** WSL2 usa NAT, la IP de WSL no es accesible desde fuera.
+
+**Soluciones:**
+1. **Usa la IP de Windows, NO la de WSL:**
+   - En PowerShell: `ipconfig | findstr IPv4`
+   - Busca la IP que comience con `192.168.x.x` o `10.x.x.x`
+   - NO uses IPs que comiencen con `172.x.x.x` (esas son de WSL)
+
+2. **Configura el firewall de Windows (no ufw):**
+   - Sigue las instrucciones del Paso 2 para Windows
+   - El firewall de Windows es el que controla las conexiones entrantes
+   - **IMPORTANTE:** Si el ping falla 100%, verifica que el firewall permita ICMP (ping)
+
+3. **Si cambiaste de ethernet a WiFi, reinicia WSL:**
+   ```powershell
+   wsl --shutdown
+   ```
+   Luego vuelve a abrir WSL y reinicia el servidor.
+
+4. **Configura Port Forwarding de Windows a WSL (si es necesario):**
+   - Abre PowerShell como Administrador
+   - Ejecuta (reemplaza `172.29.247.2` con la IP de tu WSL):
+   ```powershell
+   netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=172.29.247.2
+   ```
+   - Para ver las reglas: `netsh interface portproxy show all`
+   - Para eliminar: `netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=0.0.0.0`
+
+5. **Verifica que el servidor esté escuchando:**
+   - En WSL, ejecuta `./server2` y verifica que veas: `[4] Servidor escuchando...`
+
+6. **Prueba la conectividad:**
+   - Desde Ubuntu: `ping 192.168.0.185` (usa la IP de Windows)
+   - Si el ping falla 100%, sigue el diagnóstico detallado a continuación
+
+#### Diagnóstico Detallado: Ping falla 100% desde Ubuntu a Windows
+
+**Paso 1: Verifica que ambas máquinas estén en la misma red**
+
+**En Windows (PowerShell):**
+```powershell
+ipconfig | findstr /C:"Adaptador" /C:"IPv4"
+```
+Anota la IP que comience con `192.168.x.x` o `10.x.x.x` (NO `172.x.x.x`)
+
+**En Ubuntu:**
+```bash
+ip addr show | grep "inet " | grep -v 127.0.0.1
+```
+O:
+```bash
+hostname -I
+```
+
+**Verifica:** Ambas IPs deben estar en el mismo rango:
+- Si Windows tiene `192.168.0.185`, Ubuntu debe tener `192.168.0.xxx`
+- Si Windows tiene `10.x.x.x`, Ubuntu debe tener `10.x.x.x`
+- Si están en rangos diferentes (ej: `192.168.0.x` vs `192.168.1.x`), NO están en la misma red
+
+**Paso 2: Permite ICMP (ping) en el firewall de Windows**
+
+1. Abre "Windows Defender Firewall" → "Configuración avanzada"
+2. Click en "Reglas de entrada" → "Nueva regla"
+3. Selecciona "Personalizada" → Siguiente
+4. Protocolo: Selecciona "ICMPv4" → Siguiente
+5. Acción: "Permitir la conexión" → Siguiente
+6. Marca todas las opciones (Dominio, Privada, Pública) → Siguiente
+7. Nombre: "Allow Ping" → Finalizar
+
+**Paso 3: Verifica el perfil de red de Windows**
+
+En PowerShell como Administrador:
+```powershell
+# Verifica el perfil de red (debe ser "Private" o "Domain", NO "Public")
+Get-NetConnectionProfile
+
+# Si es "Public", cámbialo a "Private":
+Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+```
+
+**Paso 4: Verifica que ambas máquinas vean el mismo router**
+
+**En Windows:**
+```powershell
+ipconfig | findstr "Gateway"
+```
+
+**En Ubuntu:**
+```bash
+ip route | grep default
+```
+
+Ambas deben mostrar la misma IP de gateway (router). Si son diferentes, están en redes diferentes.
+
+**Paso 5: Prueba desde Windows hacia Ubuntu**
+
+**En Windows (PowerShell):**
+```powershell
+ping <IP_DE_UBUNTU>
+```
+Si esto funciona pero el ping inverso no, es un problema del firewall de Windows.
+
+**Paso 6: Verifica que no haya VPN activa**
+
+- Desactiva cualquier VPN en ambas máquinas
+- Las VPNs pueden bloquear la comunicación en la red local
+
+**Paso 7: Prueba temporalmente desactivar el firewall (solo para diagnóstico)**
+
+1. Abre "Windows Defender Firewall"
+2. Click en "Activar o desactivar Windows Defender Firewall"
+3. Desactiva temporalmente el firewall para redes privadas
+4. Prueba el ping desde Ubuntu
+5. Si funciona, reactiva el firewall y configura las reglas correctamente
 
 ---
 
